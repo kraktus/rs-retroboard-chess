@@ -367,11 +367,13 @@ impl<'a> UnMoveGenerator<'a> {
     }
 
     fn preserves_blocker(&self, unmove: &UnMove, blockers: Bitboard) -> bool {
+        let king = self.their_king;
         if !blockers.contains(unmove.from) {
             return true;
         }
-        unmove.uncapture_square() == Some(unmove.from)
-            || attacks::aligned(unmove.from, unmove.to, self.their_king)
+        unmove.uncapture_square().is_some_and(|square| {
+            square == unmove.from || attacks::aligned(unmove.from, square, king)
+        }) || attacks::aligned(unmove.from, unmove.to, king)
     }
 
     // from shakmaty code-source
@@ -1304,6 +1306,7 @@ mod tests {
         discovered_ep_check2, "7k/8/6P1/8/8/8/6PR/6KN b - - 0 1", "", "P", "legal", "Pg6h5 Eg6h5",
         double_check_promotion_unpromotion, "r1b2Q2/pp2k1Q1/2p1p3/6p1/8/2N5/PPP2PPP/2KR4 b - - 0 22", "PNBBR1", "PPPNNBRQ", "legal", "Uf8f7",
         double_check_blocker_uncapture, "r7/pp5p/3N4/2p4k/P1P1Np1R/1P1P1Q2/7R/4K3 b - - 0 34", "PPPPBB", "PPPNNBBRQ", "legal", "Bh4g4 Nh4g4 Ph4g4 Qh4g4 Rh4g4",
+        en_passant_preserves_blocker, "6rk/8/8/8/8/6p1/8/6K1 w - - 0 37", "P", "", "legal", "g8g4 g8g5 g8g6 g8g7 g8a8 g8b8 g8c8 g8d8 g8e8 g8f8 h8g7 h8h7 Pg3f4 Pg3h4 g3g4 Eg3f4 Eg3h4",
     }
 
     #[test]

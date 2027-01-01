@@ -10,6 +10,7 @@
 - Fix generation of legal unpromotions so a king on the promotion rank is not unpromoted (eg: `1K6/8/2k5/P7/8/2B5/1P6/2r5 b - - 2 55`).
 - Fix double check gen bug when the closest checker is a promoted piece not resulting from uncapture (eg: `r1b2Q2/pp2k1Q1/2p1p3/6p1/8/2N5/PPP2PPP/2KR4 b - - 0 22`).
 - Fix double check gen when the closest checker also blocks another slider, allowing uncaptures that restore the blocker (eg: `r7/pp5p/3N4/2p4k/P1P1Np1R/1P1P1Q2/7R/4K3 b - - 0 34`).
+- Fix en passant blocker preservation when the restored captured pawn still blocks the line between the king and slider (example: `6rk/8/8/8/8/6p1/8/6K1 w - - 0 37`).
 
 ## v0.2.10
 
