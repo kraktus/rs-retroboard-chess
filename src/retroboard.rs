@@ -14,7 +14,7 @@ use shakmaty::{
 };
 
 use crate::{
-    MoveKind::{EnPassant, Normal, UnPromotion, Uncapture},
+    MoveKind::{self, EnPassant, Normal, Uncapture},
     RetroPockets, UnMove, UnMoveList,
 };
 
@@ -27,6 +27,12 @@ pub struct RetroBoard {
     pockets: RetroPockets,
     halfmoves: u8, // Number of plies since a breaking unmove has been done.
     ep_square: Option<Square>,
+}
+
+#[derive(Clone, Copy, Eq, PartialEq)]
+pub enum UnPromotion {
+    Yes,
+    No,
 }
 
 impl RetroBoard {
@@ -334,6 +340,14 @@ impl<'a> UnMoveGenerator<'a> {
     ) {
         let from_piece = self.r.board().piece_at(closest_checker).unwrap();
         let target = attacks::between(self.their_king, furthest_checker);
+
+        if Bitboard::BACKRANKS.contains(closest_checker)
+            && from_piece.role != Role::King
+            && self.r.pockets().color(self.r.retro_turn()).unpromotion > 0
+        {
+            self.gen_unpromotion_on(closest_checker, moves, target);
+        }
+
         // the closest piece must come into the way of the further one
         if let Some(to) =
             (retro_attacks(closest_checker, from_piece, self.occupied) & target).first()
@@ -342,13 +356,10 @@ impl<'a> UnMoveGenerator<'a> {
                 moves.push(UnMove::new(closest_checker, to, Normal));
             }
             self.gen_en_passant(moves, target);
-            self.gen_uncaptures(closest_checker, to, false, moves);
-            if Bitboard::BACKRANKS.contains(closest_checker) {
-                self.gen_uncaptures(closest_checker, to, true, moves);
-            }
-            // we do not check if the move itself gives check before
-            moves.retain(|m| !self.does_unmove_give_check(m));
+            self.gen_uncaptures(closest_checker, to, UnPromotion::No, moves);
         }
+        // we do not check if the move itself gives check before
+        moves.retain(|m| !self.does_unmove_give_check(m));
     }
 
     // from shakmaty code-source
@@ -442,19 +453,19 @@ impl<'a> UnMoveGenerator<'a> {
         if self.r.pockets().color(self.r.retro_turn()).unpromotion > 0 {
             let promotable = self.r.us() & !self.r.our(Role::King);
             for from in promotable & self.r.retro_turn().relative_rank(Rank::Eighth) {
-                self.gen_unpromotion_on(from, moves);
+                self.gen_unpromotion_on(from, moves, Bitboard::FULL);
             }
         }
     }
 
-    fn gen_unpromotion_on(&self, from: Square, moves: &mut UnMoveList) {
+    fn gen_unpromotion_on(&self, from: Square, moves: &mut UnMoveList, target: Bitboard) {
         let to = from
             .offset(self.r.retro_turn().fold_wb(-8, 8))
             .expect("We're in the eighth rank and going back so square exists");
-        if self.r.board().piece_at(to).is_none() {
-            moves.push(UnMove::new(from, to, UnPromotion(None)));
+        if self.r.board().piece_at(to).is_none() && target.contains(to) {
+            moves.push(UnMove::new(from, to, MoveKind::UnPromotion(None)));
         }
-        self.gen_pawn_uncaptures(from, true, moves);
+        self.gen_pawn_uncaptures(from, UnPromotion::Yes, moves, target);
     }
 
     fn gen_pieces(&self, moves: &mut UnMoveList) {
@@ -472,7 +483,7 @@ impl<'a> UnMoveGenerator<'a> {
             for from in self.r.our(role) {
                 for to in attacks::attacks(from, piece, self.occupied) & !self.occupied {
                     moves.push(UnMove::new(from, to, Normal));
-                    self.gen_uncaptures(from, to, false, moves)
+                    self.gen_uncaptures(from, to, UnPromotion::No, moves)
                 }
             }
         }
@@ -503,7 +514,7 @@ impl<'a> UnMoveGenerator<'a> {
         for from in self.r.our(Role::Pawn)
             & !Bitboard::from(self.r.retro_turn().relative_rank(Rank::Second))
         {
-            self.gen_pawn_uncaptures(from, false, moves)
+            self.gen_pawn_uncaptures(from, UnPromotion::No, moves, Bitboard::FULL)
         }
 
         let single_moves = self
@@ -529,20 +540,32 @@ impl<'a> UnMoveGenerator<'a> {
         }
     }
 
-    fn gen_pawn_uncaptures(&self, from: Square, unpromotion: bool, moves: &mut UnMoveList) {
-        for to in attacks::pawn_attacks(!self.r.retro_turn(), from) & !self.occupied {
+    fn gen_pawn_uncaptures(
+        &self,
+        from: Square,
+        unpromotion: UnPromotion,
+        moves: &mut UnMoveList,
+        target: Bitboard,
+    ) {
+        for to in attacks::pawn_attacks(!self.r.retro_turn(), from) & !self.occupied & target {
             self.gen_uncaptures(from, to, unpromotion, moves)
         }
     }
 
     // TODO refractor uncapture to uncapture_on, dealing with attacks, unpromotion etc.
-    fn gen_uncaptures(&self, from: Square, to: Square, unpromotion: bool, moves: &mut UnMoveList) {
+    fn gen_uncaptures(
+        &self,
+        from: Square,
+        to: Square,
+        unpromotion: UnPromotion,
+        moves: &mut UnMoveList,
+    ) {
         for unmove in self.possible_uncaptures.iter().map(|r| {
             UnMove::new(
                 from,
                 to,
-                if unpromotion {
-                    UnPromotion(Some(*r))
+                if unpromotion == UnPromotion::Yes {
+                    MoveKind::UnPromotion(Some(*r))
                 } else {
                     Uncapture(*r)
                 },
@@ -1270,6 +1293,7 @@ mod tests {
         unpromotion_king_not_allowed, "1K6/8/2k5/P7/8/2B5/1P6/2r5 b - - 2 55", "1", "", "legal", "c3e1 c3d2 c3b4 c3d4 c3e5 c3f6 c3g7 c3h8 b8a7 b8a8 b8c8 a5a4",
         discovered_ep_check, "rnbq1bnr/2pkpppp/pP1p4/8/B1P5/1P6/3PPPPP/RNB1K1NR b KQ - 0 5", "", "P", "legal", "b6b5 Eb6a5 Eb6c5",
         discovered_ep_check2, "7k/8/6P1/8/8/8/6PR/6KN b - - 0 1", "", "P", "legal", "Pg6h5 Eg6h5",
+        double_check_promotion_unpromotion, "r1b2Q2/pp2k1Q1/2p1p3/6p1/8/2N5/PPP2PPP/2KR4 b - - 0 22", "PNBBR1", "PPPNNBRQ", "legal", "Uf8f7",
     }
 
     #[test]
