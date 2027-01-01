@@ -322,6 +322,7 @@ impl<'a> UnMoveGenerator<'a> {
                     closest_checker,
                     furthest_checker,
                     blockers,
+                    checkers,
                     &mut moves,
                 );
             }
@@ -340,6 +341,7 @@ impl<'a> UnMoveGenerator<'a> {
         closest_checker: Square,
         furthest_checker: Square,
         blockers: Bitboard,
+        checkers: Bitboard,
         moves: &mut UnMoveList,
     ) {
         let from_piece = self.r.board().piece_at(closest_checker).unwrap();
@@ -358,11 +360,19 @@ impl<'a> UnMoveGenerator<'a> {
         {
             if from_piece.role != Role::Pawn {
                 moves.push(UnMove::new(closest_checker, to, Normal));
-            } else if from_piece.role != Role::Knight {
-                self.gen_en_passant(moves, target);
             }
 
             self.gen_uncaptures(closest_checker, to, UnPromotion::No, moves);
+        }
+        let mut en_passant_moves = UnMoveList::new();
+        self.gen_en_passant(&mut en_passant_moves, Bitboard::FULL);
+        for en_passant in en_passant_moves {
+            if self.en_passant_resolves_checkers(&en_passant, checkers)
+                && !self.does_unmove_give_check(&en_passant)
+                && self.preserves_blocker(&en_passant, blockers)
+            {
+                moves.push(en_passant);
+            }
         }
         // we do not check if the move itself gives check before
         moves.retain(|m| !self.does_unmove_give_check(m) && self.preserves_blocker(m, blockers));
@@ -376,6 +386,26 @@ impl<'a> UnMoveGenerator<'a> {
         unmove.uncapture_square().is_some_and(|square| {
             square == unmove.from || attacks::aligned(unmove.from, square, king)
         }) || attacks::aligned(unmove.from, unmove.to, king)
+    }
+
+    fn en_passant_resolves_checkers(&self, unmove: &UnMove, checkers: Bitboard) -> bool {
+        for checker in checkers {
+            if unmove.from == checker {
+                continue;
+            }
+            if self.steppers.contains(checker) {
+                return false;
+            }
+            let line = attacks::between(checker, self.their_king);
+            let blocks = line.contains(unmove.to)
+                || unmove
+                    .uncapture_square()
+                    .is_some_and(|square| line.contains(square));
+            if !blocks {
+                return false;
+            }
+        }
+        true
     }
 
     // from shakmaty code-source
@@ -1324,6 +1354,7 @@ mod tests {
         double_check_blocker_uncapture, "r7/pp5p/3N4/2p4k/P1P1Np1R/1P1P1Q2/7R/4K3 b - - 0 34", "PPPPBB", "PPPNNBBRQ", "legal", "Bh4g4 Nh4g4 Ph4g4 Qh4g4 Rh4g4",
         en_passant_preserves_blocker, "6rk/8/8/8/8/6p1/8/6K1 w - - 0 37", "P", "", "legal", "g8g4 g8g5 g8g6 g8g7 g8a8 g8b8 g8c8 g8d8 g8e8 g8f8 h8g7 h8h7 Pg3f4 Pg3h4 g3g4 Eg3f4 Eg3h4",
         double_check_en_passant_only_from_closest_checker, "1r2bk2/p7/2p1P1Np/6p1/2P3nB/1B3R2/P7/2K5 b - - 1 34", "PPPPPNRQ", "PPPPNBRQ", "legal", "g6f4 Pg6f4 Ng6f4 Bg6f4 Rg6f4 Qg6f4",
+        double_check_en_passant_resolves_both_checkers, "rnb1k2r/ppp2pp1/8/3p4/3bq3/6pK/PP2Q2P/RNB2BNR w kq - 0 15", "PPPPP", "PN", "legal", "Eg3h4",
     }
 
     #[test]
