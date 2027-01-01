@@ -370,9 +370,14 @@ impl<'a> UnMoveGenerator<'a> {
         blockers
     }
 
-    fn gen_is_safe(&self, unmove: &UnMove, blockers: Bitboard, checker: Option<Square>) -> bool {
+    fn gen_is_safe(
+        &self,
+        unmove: &UnMove,
+        blockers: Bitboard,
+        checker_opt: Option<Square>,
+    ) -> bool {
         let king = self.their_king;
-        // If we remove a blocker without letting a piece behing we'll put the king in check, so the unmove is invalid
+        // If we remove a blocker without letting a piece behind we'll put the king in check, so the unmove is invalid
         if !unmove.is_uncapture()
             && blockers.contains(unmove.from)
             && !attacks::aligned(unmove.from, unmove.to, king)
@@ -385,19 +390,24 @@ impl<'a> UnMoveGenerator<'a> {
             return false;
         }
 
-        // no checker we can end here
-        if checker.is_none() {
+        // if no checker we can end here
+        let Some(checker) = checker_opt else {
             return true;
-        }
+        };
 
         // if the checker does not move and is not a slider, then at the end the king will still be in check
-        if self.steppers.contains(checker.unwrap()) && checker.unwrap() != unmove.from {
+        if self.steppers.contains(checker) && checker != unmove.from {
             return false;
         }
-        // Now we know the checker is a slider and either it moves away to a square where it does not put the king in check (we already checked if the destination square gives check, so only left to check if it is the checker)
+        // Now we know the checker is a slider and either it moves away to a square where it does not put the king in check
+        // (we already checked if the destination square gives check, so only left to check if it is the checker)
         // or it does not move, and then we need to check if a piece goes between it.
-        checker.unwrap() == unmove.from
-            || attacks::between(checker.unwrap(), king).contains(unmove.to)
+        checker == unmove.from
+            || attacks::between(checker, king).contains(if unmove.is_en_passant() {
+                unmove.from
+            } else {
+                unmove.to
+            })
     }
 
     fn does_unmove_give_check(&self, unmove: &UnMove) -> bool {
@@ -1251,6 +1261,7 @@ mod tests {
         no_en_passant_sq_blocked_below_legal, "4k1b1/4p3/4P3/8/8/n7/Kn6/nn6 b - - 0 1","", "P", "legal", "Pe6d5 Pe6f5 a2b3 Pa2b3 e6e5",
         no_en_passant_opposite_check, "3k4/8/5P1n/6B1/5n1n/8/nn6/Kn6 b - - 0 1","", "P", "legal", "Pf6e5",
         en_passant_double_check, "8/4k3/5P2/8/8/8/nn2R3/Kn6 b - - 0 1","", "P", "legal", "Ef6e5 Pf6e5",
+        discovered_ep_check, "rnbq1bnr/2pkpppp/pP1p4/8/B1P5/1P6/3PPPPP/RNB1K1NR b KQ - 0 5", "", "P", "legal", "b6b5",
     }
 
     #[test]

@@ -2,6 +2,10 @@ version: 2
 
 updates:
   - package-ecosystem: "cargo"
-    directory: /
+    directory: "/"
     schedule:
-      interval: "daily"
+      interval: "monthly"
+    groups:
+      cargo-dependencies:
+        patterns:
+          - "*"

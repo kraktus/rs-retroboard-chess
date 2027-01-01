@@ -2,6 +2,12 @@
 
 ## To be added
 
+- *breaking change*: `RetroBoard::new` now takes `RetroPockets` directly; rename previous `new` to `new_with_pockets_str`
+- Update shakmaty to `v0.30`
+- Cache possible uncaptures and optimize unmove generation
+- Enable LTO and single codegen unit in release profile
+- Fix legal unmove generation for en passant discovered check (eg: `rnbq1bnr/2pkpppp/pP1p4/8/B1P5/1P6/3PPPPP/RNB1K1NR b KQ - 0 5`), thanks to MoistvonLipwig for the report.
+
 ## v0.2.10
 
 - Update shakmaty to `v0.24`
