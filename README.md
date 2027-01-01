@@ -21,6 +21,11 @@ It aims to follow the same generation rules as used by the generation software o
 
 ## Performance
 
+Run `cargo bench --bench bench -- legal_unmoves` to measure move generation
+on individual positions. Append a case name to the filter, for example
+`legal_unmoves/en_passant`, to run just that case. Each benchmark checks the
+expected move count before timing begins.
+
 A very rough perft test at depth 4 on this position gives 88148797 moves in ~2s (tested on Apple M1). That is roughly 3.5x times slower than `shakmaty` crate, but is ought to be improved.
 
 ![](https://github.com/kraktus/rs-retroboard-chess/blob/master/assets/perft.svg)
