@@ -318,9 +318,12 @@ impl<'a> UnMoveGenerator<'a> {
                 let (closest_checker, furthest_checker) =
                     closest_and_further_square(checkers, self.their_king, self.steppers);
 
-                if !blockers.contains(closest_checker) {
-                    self.gen_handle_two_checkers(closest_checker, furthest_checker, &mut moves)
-                }
+                self.gen_handle_two_checkers(
+                    closest_checker,
+                    furthest_checker,
+                    blockers,
+                    &mut moves,
+                );
             }
             Ordering::Less => {
                 // 1 or no checker.
@@ -336,6 +339,7 @@ impl<'a> UnMoveGenerator<'a> {
         &self,
         closest_checker: Square,
         furthest_checker: Square,
+        blockers: Bitboard,
         moves: &mut UnMoveList,
     ) {
         let from_piece = self.r.board().piece_at(closest_checker).unwrap();
@@ -359,7 +363,15 @@ impl<'a> UnMoveGenerator<'a> {
             self.gen_uncaptures(closest_checker, to, UnPromotion::No, moves);
         }
         // we do not check if the move itself gives check before
-        moves.retain(|m| !self.does_unmove_give_check(m));
+        moves.retain(|m| !self.does_unmove_give_check(m) && self.preserves_blocker(m, blockers));
+    }
+
+    fn preserves_blocker(&self, unmove: &UnMove, blockers: Bitboard) -> bool {
+        if !blockers.contains(unmove.from) {
+            return true;
+        }
+        unmove.uncapture_square() == Some(unmove.from)
+            || attacks::aligned(unmove.from, unmove.to, self.their_king)
     }
 
     // from shakmaty code-source
@@ -389,10 +401,7 @@ impl<'a> UnMoveGenerator<'a> {
     ) -> bool {
         let king = self.their_king;
         // If we remove a blocker without letting a piece behind we'll put the king in check, so the unmove is invalid
-        if !unmove.is_uncapture()
-            && blockers.contains(unmove.from)
-            && !attacks::aligned(unmove.from, unmove.to, king)
-        {
+        if !self.preserves_blocker(unmove, blockers) {
             return false;
         }
 
@@ -1294,6 +1303,7 @@ mod tests {
         discovered_ep_check, "rnbq1bnr/2pkpppp/pP1p4/8/B1P5/1P6/3PPPPP/RNB1K1NR b KQ - 0 5", "", "P", "legal", "b6b5 Eb6a5 Eb6c5",
         discovered_ep_check2, "7k/8/6P1/8/8/8/6PR/6KN b - - 0 1", "", "P", "legal", "Pg6h5 Eg6h5",
         double_check_promotion_unpromotion, "r1b2Q2/pp2k1Q1/2p1p3/6p1/8/2N5/PPP2PPP/2KR4 b - - 0 22", "PNBBR1", "PPPNNBRQ", "legal", "Uf8f7",
+        double_check_blocker_uncapture, "r7/pp5p/3N4/2p4k/P1P1Np1R/1P1P1Q2/7R/4K3 b - - 0 34", "PPPPBB", "PPPNNBBRQ", "legal", "Bh4g4 Nh4g4 Ph4g4 Qh4g4 Rh4g4",
     }
 
     #[test]
