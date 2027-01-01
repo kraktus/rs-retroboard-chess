@@ -6,7 +6,7 @@ pub fn criterion_benchmark(c: &mut Criterion) {
     let fen = "q4N2/1p5k/8/8/6P1/4Q3/1K1PB3/7r b - - 0 1";
     let white_p = "2PNBRQ";
     let black_p = "3NBRQP";
-    let rboard = RetroBoard::new(fen, white_p, black_p).unwrap();
+    let rboard = RetroBoard::new_with_pockets_str(fen, white_p, black_p).unwrap();
     let chess: Chess = rboard.clone().into();
 
     c.bench_function("rboard clone", |b| b.iter(|| black_box(rboard.clone())));

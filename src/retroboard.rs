@@ -32,17 +32,20 @@ pub struct RetroBoard {
 impl RetroBoard {
     /// Returns a new [`RetroBoard`] with empty [`RetroPocket`](crate::RetroPocket) for both colors.
     pub fn new_no_pockets(fen: &str) -> Result<Self, ParseFenError> {
-        Self::new(fen, "", "")
+        Self::new(fen, RetroPockets::default())
     }
 
-    /// Returns a new [`RetroBoard`] with defined [`RetroPocket`](crate::RetroPocket), see [`RetroPocket::from_str`](crate::RetroPocket) documentation
-    /// to see which string format is expected.
+    /// Returns a new [`RetroBoard`] with the given [`RetroPockets`].
     /// # Examples
     /// ```
-    /// use retroboard::RetroBoard;
-    /// let r = RetroBoard::new("3k4/8/8/8/8/8/8/2RKR3 w - - 0 1", "PNQ1", "7BBBB").unwrap();
+    /// use retroboard::{RetroBoard, RetroPockets};
+    /// let r = RetroBoard::new(
+    ///     "3k4/8/8/8/8/8/8/2RKR3 w - - 0 1",
+    ///     RetroPockets::from_str("PNQ1", "7BBBB").unwrap(),
+    /// )
+    /// .unwrap();
     /// ```
-    pub fn new(fen: &str, pocket_white: &str, pocket_black: &str) -> Result<Self, ParseFenError> {
+    pub fn new(fen: &str, pockets: RetroPockets) -> Result<Self, ParseFenError> {
         let fen_vec: Vec<&str> = fen.split(' ').collect();
         let retro_turn = match *fen_vec.get(1).unwrap_or(&"w") {
             // opposite of side to move
@@ -56,7 +59,6 @@ impl RetroBoard {
                 .ok_or(ParseFenError::InvalidBoard)?
                 .as_bytes(),
         )?;
-        let pockets = RetroPockets::from_str(pocket_white, pocket_black)?;
         let ep_square = fen_vec
             .get(3)
             .and_then(|sq| Square::from_ascii(sq.as_bytes()).ok());
@@ -68,6 +70,22 @@ impl RetroBoard {
             halfmoves: 0,
             ep_square,
         })
+    }
+
+    /// Returns a new [`RetroBoard`] with defined [`RetroPocket`](crate::RetroPocket), see [`RetroPocket::from_str`](crate::RetroPocket) documentation
+    /// to see which string format is expected.
+    /// # Examples
+    /// ```
+    /// use retroboard::RetroBoard;
+    /// let r = RetroBoard::new_with_pockets_str("3k4/8/8/8/8/8/8/2RKR3 w - - 0 1", "PNQ1", "7BBBB").unwrap();
+    /// ```
+    pub fn new_with_pockets_str(
+        fen: &str,
+        pocket_white: &str,
+        pocket_black: &str,
+    ) -> Result<Self, ParseFenError> {
+        let pockets = RetroPockets::from_str(pocket_white, pocket_black)?;
+        Self::new(fen, pockets)
     }
 
     pub fn push(&mut self, m: &UnMove) {
@@ -725,7 +743,7 @@ mod tests {
     #[test]
     #[allow(clippy::non_ascii_literal)]
     fn test_debug() {
-        let r = RetroBoard::new(
+        let r = RetroBoard::new_with_pockets_str(
             "kqrbn2k/5p2/8/8/8/8/5P2/KQRBN3 w - - 0 1",
             "2PPPNBR",
             "4PPNBBRQ",
@@ -921,8 +939,12 @@ mod tests {
     #[test]
     fn test_push_uncapture() {
         for piece in "PNBRQ".chars() {
-            let mut r =
-                RetroBoard::new("4k3/r7/8/8/8/8/8/4K3 w - - 0 1", &piece.to_string(), "").unwrap();
+            let mut r = RetroBoard::new_with_pockets_str(
+                "4k3/r7/8/8/8/8/8/4K3 w - - 0 1",
+                &piece.to_string(),
+                "",
+            )
+            .unwrap();
             r.push(&u(&format!("{piece}a7a2")));
             assert_eq!(
                 r,
@@ -935,32 +957,45 @@ mod tests {
     #[test]
     fn test_push_unpromote() {
         for i in 1..9 {
-            let mut r =
-                RetroBoard::new("1R6/7k/8/8/8/8/8/1K6 b - - 0 1", &i.to_string(), "").unwrap();
+            let mut r = RetroBoard::new_with_pockets_str(
+                "1R6/7k/8/8/8/8/8/1K6 b - - 0 1",
+                &i.to_string(),
+                "",
+            )
+            .unwrap();
             r.push(&u("Ub8b7"));
             assert_eq!(
                 r,
-                RetroBoard::new("8/1P5k/8/8/8/8/8/1K6 w - - 0 1", &(i - 1).to_string(), "")
-                    .unwrap()
+                RetroBoard::new_with_pockets_str(
+                    "8/1P5k/8/8/8/8/8/1K6 w - - 0 1",
+                    &(i - 1).to_string(),
+                    ""
+                )
+                .unwrap()
             )
         }
     }
 
     #[test]
     fn test_push_en_passant() {
-        let mut r = RetroBoard::new("k7/8/2P5/8/8/8/8/2K5 b - - 0 1", "", "P").unwrap();
+        let mut r =
+            RetroBoard::new_with_pockets_str("k7/8/2P5/8/8/8/8/2K5 b - - 0 1", "", "P").unwrap();
         r.push(&u("Ec6d5"));
         assert_eq!(
             r,
-            RetroBoard::new("k7/8/8/2pP4/8/8/8/2K5 w - c6 0 1", "", "").unwrap()
+            RetroBoard::new_with_pockets_str("k7/8/8/2pP4/8/8/8/2K5 w - c6 0 1", "", "").unwrap()
         )
     }
 
     #[test]
     fn test_push_unpromote_and_uncapture() {
         for piece in "NBRQ".chars() {
-            let mut r =
-                RetroBoard::new("r3k3/8/8/8/8/8/8/4K3 w - - 0 1", &piece.to_string(), "1").unwrap();
+            let mut r = RetroBoard::new_with_pockets_str(
+                "r3k3/8/8/8/8/8/8/4K3 w - - 0 1",
+                &piece.to_string(),
+                "1",
+            )
+            .unwrap();
             r.push(&u(&format!("U{piece}a8b7")));
             assert_eq!(
                 r,
@@ -1051,10 +1086,10 @@ mod tests {
     fn check_moves(fen: &str, white_p: &str, black_p: &str, gen_type: &str, moves: &str) {
         for mirrored in [false, true] {
             let r = if mirrored {
-                RetroBoard::new(&mirror_fen(fen), black_p, white_p)
+                RetroBoard::new_with_pockets_str(&mirror_fen(fen), black_p, white_p)
                     .expect("Valid mirrored retroboard")
             } else {
-                RetroBoard::new(fen, white_p, black_p).expect("Valid retroboard")
+                RetroBoard::new_with_pockets_str(fen, white_p, black_p).expect("Valid retroboard")
             };
             let _: Chess = r.clone().into(); // check if position is legal
             let mut m1_hashset: HashSet<UnMove> = HashSet::new();
@@ -1159,10 +1194,10 @@ mod tests {
             let white_p = "2PNBRQ";
             let mut counter: u32 = 0;
             let r = if mirrored {
-                RetroBoard::new(&mirror_fen(fen), black_p, white_p)
+                RetroBoard::new_with_pockets_str(&mirror_fen(fen), black_p, white_p)
                     .expect("Valid mirrored retroboard")
             } else {
-                RetroBoard::new(fen, white_p, black_p).expect("Valid retroboard")
+                RetroBoard::new_with_pockets_str(fen, white_p, black_p).expect("Valid retroboard")
             };
             let mut unmove_list_1 = UnMoveList::new();
             r.pseudo_legal_unmoves(&mut unmove_list_1);
@@ -1226,10 +1261,10 @@ mod tests {
             let black_p = "3NBRQP";
             let mut counter: u64 = 0;
             let r = if mirrored {
-                RetroBoard::new(&mirror_fen(fen), black_p, white_p)
+                RetroBoard::new_with_pockets_str(&mirror_fen(fen), black_p, white_p)
                     .expect("Valid mirrored retroboard")
             } else {
-                RetroBoard::new(fen, white_p, black_p).expect("Valid retroboard")
+                RetroBoard::new_with_pockets_str(fen, white_p, black_p).expect("Valid retroboard")
             };
             let _: Chess = r.clone().into(); // check if position is legal
             for m in r.legal_unmoves() {
@@ -1296,10 +1331,10 @@ mod tests {
             let white_p = "2PNBRQ";
             let black_p = "3NBRQP";
             let r = if mirrored {
-                RetroBoard::new(&mirror_fen(fen), black_p, white_p)
+                RetroBoard::new_with_pockets_str(&mirror_fen(fen), black_p, white_p)
                     .expect("Valid mirrored retroboard")
             } else {
-                RetroBoard::new(fen, white_p, black_p).expect("Valid retroboard")
+                RetroBoard::new_with_pockets_str(fen, white_p, black_p).expect("Valid retroboard")
             };
             assert!(
                 perft_debug(r.clone(), 0) == Some(perft(&r, 0)) && Some(perft(&r, 0)) == Some(1)

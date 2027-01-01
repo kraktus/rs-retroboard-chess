@@ -24,7 +24,7 @@ fn _shakmaty(fen: &str) {
 }
 
 fn retroboard(fen: &str) {
-    let r = RetroBoard::new(fen, "2PNBRQ", "3NBRQP").unwrap();
+    let r = RetroBoard::new_with_pockets_str(fen, "2PNBRQ", "3NBRQP").unwrap();
     let start = Instant::now();
     let depth = 4;
     let leaves = perft(&r, depth);
