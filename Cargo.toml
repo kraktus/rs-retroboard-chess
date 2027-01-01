@@ -25,7 +25,7 @@ members = ["bin"]
 default-members = [".", "bin"]
 
 [dependencies]
-shakmaty = "0.30"
+shakmaty = "0.31"
 regex = "1.12"
 arrayvec = "0.7"
 
