@@ -6,7 +6,8 @@
 - Update shakmaty to `v0.30`
 - Cache possible uncaptures and optimize unmove generation
 - Enable LTO and single codegen unit in release profile
-- Fix legal unmove generation for en passant discovered check (eg: `rnbq1bnr/2pkpppp/pP1p4/8/B1P5/1P6/3PPPPP/RNB1K1NR b KQ - 0 5`), thanks to MoistvonLipwig for the report.
+- Fix legal unmove generation for en passant discovered check (eg: `rnbq1bnr/2pkpppp/pP1p4/8/B1P5/1P6/3PPPPP/RNB1K1NR b KQ - 0 5`, `7k/8/6P1/8/8/8/6PR/6KN b - - 0 1`), thanks to MoistvonLipwig for the reports.
+- Fix generation of legal unpromotions so a king on the promotion rank is not unpromoted (example: `1K6/8/2k5/P7/8/2B5/1P6/2r5 b - - 2 55`).
 
 ## v0.2.10
 

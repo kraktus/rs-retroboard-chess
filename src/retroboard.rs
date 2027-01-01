@@ -440,7 +440,8 @@ impl<'a> UnMoveGenerator<'a> {
 
     fn gen_unpromotion(&self, moves: &mut UnMoveList) {
         if self.r.pockets().color(self.r.retro_turn()).unpromotion > 0 {
-            for from in self.r.us() & self.r.retro_turn().relative_rank(Rank::Eighth) {
+            let promotable = self.r.us() & !self.r.our(Role::King);
+            for from in promotable & self.r.retro_turn().relative_rank(Rank::Eighth) {
                 self.gen_unpromotion_on(from, moves);
             }
         }
@@ -1264,6 +1265,9 @@ mod tests {
         no_en_passant_sq_blocked_below_legal, "4k1b1/4p3/4P3/8/8/n7/Kn6/nn6 b - - 0 1","", "P", "legal", "Pe6d5 Pe6f5 a2b3 Pa2b3 e6e5",
         no_en_passant_opposite_check, "3k4/8/5P1n/6B1/5n1n/8/nn6/Kn6 b - - 0 1","", "P", "legal", "Pf6e5",
         en_passant_double_check, "8/4k3/5P2/8/8/8/nn2R3/Kn6 b - - 0 1","", "P", "legal", "Ef6e5 Pf6e5",
+        // Regression test from Lichess game `IDngjaPw`: a king on the promotion
+        // rank must not be unpromoted.
+        unpromotion_king_not_allowed, "1K6/8/2k5/P7/8/2B5/1P6/2r5 b - - 2 55", "1", "", "legal", "c3e1 c3d2 c3b4 c3d4 c3e5 c3f6 c3g7 c3h8 b8a7 b8a8 b8c8 a5a4",
         discovered_ep_check, "rnbq1bnr/2pkpppp/pP1p4/8/B1P5/1P6/3PPPPP/RNB1K1NR b KQ - 0 5", "", "P", "legal", "b6b5 Eb6a5 Eb6c5",
         discovered_ep_check2, "7k/8/6P1/8/8/8/6PR/6KN b - - 0 1", "", "P", "legal", "Pg6h5 Eg6h5",
     }
