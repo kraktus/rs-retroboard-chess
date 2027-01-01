@@ -362,7 +362,7 @@ fn make_download_progress_bar(multi_progress: &MultiProgress) -> ProgressBar {
     let progress_bar = ProgressBar::new_spinner();
     progress_bar.set_style(
         ProgressStyle::with_template(
-            "{spinner:.green} [{elapsed_precise}] {bytes} downloaded | {bytes_per_sec}",
+            "{spinner:.green} [{elapsed_precise}] {bytes} dled | {bytes_per_sec}",
         )
         .expect("valid download progress bar template"),
     );
@@ -375,7 +375,7 @@ fn set_download_bar_total(progress_bar: &ProgressBar, total_bytes: u64) {
     progress_bar.set_style(
         ProgressStyle::with_template(
             "{spinner:.green} [{elapsed_precise}] [{wide_bar:.green}] \
-             {bytes}/{total_bytes} downloaded | {bytes_per_sec}",
+             {bytes}/{total_bytes} dled | {bytes_per_sec}",
         )
         .expect("valid download progress bar template"),
     );

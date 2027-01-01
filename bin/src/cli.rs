@@ -8,6 +8,7 @@ pub(crate) struct Options {
     pub(crate) limit_games: Option<u64>,
     pub(crate) db_path: PathBuf,
     pub(crate) reset: bool,
+    pub(crate) threads: Option<usize>,
 }
 
 #[derive(Debug)]
@@ -140,10 +141,17 @@ pub(crate) struct Cli {
         conflicts_with_all = ["from", "to"]
     )]
     limit_games: Option<u64>,
+
+    /// Number of game-processing worker threads (default: CPU cores - 1)
+    #[arg(long, value_name = "N")]
+    threads: Option<usize>,
 }
 
 impl Cli {
     pub(crate) fn into_action(self) -> Result<Action, String> {
+        if self.threads == Some(0) {
+            return Err("--threads must be at least 1".to_string());
+        }
         if let Some(command) = self.command {
             return match command {
                 Commands::Failure { month } => {
@@ -231,6 +239,7 @@ impl Cli {
             limit_games: self.limit_games,
             db_path: self.db_path,
             reset: self.reset,
+            threads: self.threads,
         }))
     }
 }

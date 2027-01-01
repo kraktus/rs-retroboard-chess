@@ -5,6 +5,8 @@ cargo run --release -p lichess_pgn_check -- --date 2026-11
 
 cargo run --release -p lichess_pgn_check -- 2026-11 --limit-games 100
 
+cargo run --release -p lichess_pgn_check -- 2026-11 --threads 8
+
 cargo run --release -p lichess_pgn_check -- 2026-11 --db lichess_pgn_check.sqlite
 
 cargo run --release -p lichess_pgn_check -- 2026-11 --db lichess_pgn_check.sqlite --reset

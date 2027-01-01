@@ -358,8 +358,10 @@ impl<'a> UnMoveGenerator<'a> {
         {
             if from_piece.role != Role::Pawn {
                 moves.push(UnMove::new(closest_checker, to, Normal));
+            } else if from_piece.role != Role::Knight {
+                self.gen_en_passant(moves, target);
             }
-            self.gen_en_passant(moves, target);
+
             self.gen_uncaptures(closest_checker, to, UnPromotion::No, moves);
         }
         // we do not check if the move itself gives check before
@@ -1307,6 +1309,7 @@ mod tests {
         double_check_promotion_unpromotion, "r1b2Q2/pp2k1Q1/2p1p3/6p1/8/2N5/PPP2PPP/2KR4 b - - 0 22", "PNBBR1", "PPPNNBRQ", "legal", "Uf8f7",
         double_check_blocker_uncapture, "r7/pp5p/3N4/2p4k/P1P1Np1R/1P1P1Q2/7R/4K3 b - - 0 34", "PPPPBB", "PPPNNBBRQ", "legal", "Bh4g4 Nh4g4 Ph4g4 Qh4g4 Rh4g4",
         en_passant_preserves_blocker, "6rk/8/8/8/8/6p1/8/6K1 w - - 0 37", "P", "", "legal", "g8g4 g8g5 g8g6 g8g7 g8a8 g8b8 g8c8 g8d8 g8e8 g8f8 h8g7 h8h7 Pg3f4 Pg3h4 g3g4 Eg3f4 Eg3h4",
+        double_check_en_passant_only_from_closest_checker, "1r2bk2/p7/2p1P1Np/6p1/2P3nB/1B3R2/P7/2K5 b - - 1 34", "PPPPPNRQ", "PPPPNBRQ", "legal", "g6f4 Pg6f4 Ng6f4 Bg6f4 Rg6f4 Qg6f4",
     }
 
     #[test]

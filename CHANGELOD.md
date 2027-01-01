@@ -11,6 +11,7 @@
 - Fix double check gen bug when the closest checker is a promoted piece not resulting from uncapture (eg: `r1b2Q2/pp2k1Q1/2p1p3/6p1/8/2N5/PPP2PPP/2KR4 b - - 0 22`).
 - Fix double check gen when the closest checker also blocks another slider, allowing uncaptures that restore the blocker (eg: `r7/pp5p/3N4/2p4k/P1P1Np1R/1P1P1Q2/7R/4K3 b - - 0 34`).
 - Fix en passant blocker preservation when the restored captured pawn still blocks the line between the king and slider (example: `6rk/8/8/8/8/6p1/8/6K1 w - - 0 37`).
+- Fix en passant unmove generation in double check so it only resolves the closest checker (example: `1r2bk2/p7/2p1P1Np/6p1/2P3nB/1B3R2/P7/2K5 b - - 1 34`).
 
 ## v0.2.10
 
