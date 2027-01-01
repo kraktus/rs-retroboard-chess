@@ -11,7 +11,7 @@ bytes = "1"
 diesel = { version = "2.4", features = ["sqlite"] }
 diesel_migrations = { version = "2.4", features = ["sqlite"] }
 indicatif = "0.18"
-libsqlite3-sys = { version = "0.40", features = ["bundled"] }
+libsqlite3-sys = { version = "0.41", features = ["bundled"] }
 clap = { version = "4.6", default-features = false, features = ["std", "help", "usage", "error-context", "derive"] }
 parquet = { version = "60", features = ["async"] }
 pgn-reader = "0.29"
