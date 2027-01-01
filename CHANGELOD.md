@@ -12,6 +12,7 @@
 - Fix double check gen when the closest checker also blocks another slider, allowing uncaptures that restore the blocker (eg: `r7/pp5p/3N4/2p4k/P1P1Np1R/1P1P1Q2/7R/4K3 b - - 0 34`).
 - Fix en passant blocker preservation when the restored captured pawn still blocks the line between the king and slider (example: `6rk/8/8/8/8/6p1/8/6K1 w - - 0 37`).
 - Fix en passant unmove generation in double check so it only resolves the closest checker (example: `1r2bk2/p7/2p1P1Np/6p1/2P3nB/1B3R2/P7/2K5 b - - 1 34`).
+- Raise `UnMoveList` capacity to 1024 to avoid overflow during pseudo-legal unmove generation (example: `1Q6/6Q1/8/7k/Q7/5K1P/3Qp3/8 b - - 1 64`).
 
 ## v0.2.10
 

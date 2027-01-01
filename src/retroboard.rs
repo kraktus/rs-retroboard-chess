@@ -1237,6 +1237,20 @@ mod tests {
     }
 
     #[test]
+    fn pseudo_unmoves_capacity() {
+        let r = RetroBoard::new_with_pockets_str(
+            "1Q6/6Q1/8/7k/Q7/5K1P/3Qp3/8 b - - 1 64",
+            "PPPPNNBBRR3",
+            "PPPPPPPNNBBRRQ",
+        )
+        .unwrap();
+        let mut pseudo = UnMoveList::new();
+        r.pseudo_legal_unmoves(&mut pseudo);
+        assert_eq!(pseudo.len(), 540);
+        assert_eq!(r.legal_unmoves().len(), 412);
+    }
+
+    #[test]
     fn test_final_pseudo_unmoves() {
         for mirrored in [false, true] {
             let fen = "1N6/1r5k/8/8/2P5/8/1Q2P3/n5Kb w - - 0 1";
