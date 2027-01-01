@@ -3,24 +3,22 @@
 
 mod checker;
 mod cli;
-mod counts;
 mod db;
+mod parquet_source;
 mod pgn;
 mod schema;
-mod stream;
 
 use std::time::Duration;
 
 use clap::Parser;
-use indicatif::{ProgressBar, ProgressStyle};
-use pgn_reader::Reader as PgnReader;
+use indicatif::{MultiProgress, ProgressBar, ProgressStyle};
 
 use crate::{
     checker::{Checker, Stats},
-    cli::{Action, Cli, Mode, Source, extract_month_from_text, months_in_range, url_for_month},
+    cli::{Action, Cli, Mode, Source, months_in_range},
     db::Database,
-    pgn::{GameCollector, SkipCollector},
-    stream::Stream,
+    parquet_source::GamesSource,
+    pgn::parse_movetext,
 };
 
 fn format_count(value: u64) -> String {
@@ -57,10 +55,8 @@ fn progress_message(month: &str, stats: &Stats, total_games: Option<u64>) -> Str
         |total| format!("{}/{}", format_count(stats.games), format_count(total)),
     );
     format!(
-        "year/month={month} | games={games} | failures={} | positions={} | unmoves={}",
+        "year/month={month} | games={games} | failures={}",
         format_count(stats.failures),
-        format_count(stats.positions),
-        format_count(stats.unmoves),
     )
 }
 
@@ -89,6 +85,11 @@ fn make_progress_bar(total_games: Option<u64>) -> ProgressBar {
     }
 }
 
+struct RunContext<'a> {
+    multi_progress: &'a MultiProgress,
+    runtime: &'a tokio::runtime::Runtime,
+}
+
 struct MonthOutcome {
     stats: Stats,
     completed: bool,
@@ -101,7 +102,7 @@ fn run_month(
     month: &str,
     reset: bool,
     limit_games: Option<u64>,
-    progress_bar: &ProgressBar,
+    context: &RunContext,
 ) -> Result<MonthOutcome, String> {
     if reset {
         db.reset_month(month)?;
@@ -118,28 +119,26 @@ fn run_month(
 
     let resume_games = progress.games_done;
     let mut checker = Checker::new(Stats::from_progress(progress));
-    let mut stream = Stream::open(source)?;
+    let mut games = GamesSource::new(source, context.runtime, context.multi_progress)?;
+    let total_games = games.total_games();
+    let progress_bar = context
+        .multi_progress
+        .add(make_progress_bar(Some(total_games)));
 
-    progress_bar.set_position(checker.stats.games);
-    progress_bar.set_message(progress_message(
-        month,
-        &checker.stats,
-        progress_bar.length(),
-    ));
+    let result: Result<MonthOutcome, String> = (|| {
+        progress_bar.set_position(checker.stats.games);
+        progress_bar.set_message(progress_message(month, &checker.stats, Some(total_games)));
 
-    let mut game_index = resume_games;
-    let mut games_this_run = 0;
-    let mut reached_limit = false;
-    let mut reached_eof = false;
+        let mut game_index = resume_games;
+        let mut games_this_run = 0;
+        let mut reached_limit = false;
+        let mut reached_eof = false;
 
-    {
-        let mut pgn_reader = PgnReader::new(stream.reader.as_mut());
         if resume_games > 0 {
-            let mut skip_collector = SkipCollector;
             let mut skipped = 0;
-            for _ in 0..resume_games {
-                match pgn_reader.read_game(&mut skip_collector) {
-                    Ok(Some(())) => {
+            while skipped < resume_games {
+                match games.next_game()? {
+                    Some(_) => {
                         skipped += 1;
                         if skipped % 100 == 0 || skipped == resume_games {
                             progress_bar.set_message(format!(
@@ -149,37 +148,22 @@ fn run_month(
                             ));
                         }
                     }
-                    Ok(None) => {
+                    None => {
                         reached_eof = true;
                         break;
-                    }
-                    Err(error) => {
-                        return Err(format!("error reading PGN stream while resuming: {error}"));
                     }
                 }
             }
         }
         progress_bar.set_position(checker.stats.games);
-        progress_bar.set_message(progress_message(
-            month,
-            &checker.stats,
-            progress_bar.length(),
-        ));
+        progress_bar.set_message(progress_message(month, &checker.stats, Some(total_games)));
 
         if !reached_eof {
-            let mut collector = GameCollector;
-            loop {
-                let game = match pgn_reader.read_game(&mut collector) {
-                    Ok(Some(game)) => game,
-                    Ok(None) => break,
-                    Err(error) => return Err(format!("error reading PGN stream: {error}")),
-                };
+            while let Some(game) = games.next_game()? {
                 game_index += 1;
-                let game_id = game
-                    .game_id
-                    .clone()
-                    .unwrap_or_else(|| game_index.to_string());
-                checker.check_game(&game_id, &game.moves);
+                let game_id = game.game_id.unwrap_or_else(|| game_index.to_string());
+                let moves = parse_movetext(&game.movetext)?;
+                checker.check_game(&game_id, &moves);
                 let failures = checker.take_failures();
                 db.record_game(month, &failures, &checker.stats)?;
 
@@ -188,7 +172,7 @@ fn run_month(
                 progress_bar.set_message(progress_message(
                     month,
                     &checker.stats,
-                    progress_bar.length(),
+                    Some(total_games),
                 ));
 
                 if limit_games.is_some_and(|limit| games_this_run >= limit) {
@@ -197,38 +181,32 @@ fn run_month(
                 }
             }
         }
-    }
 
-    if !reached_limit {
-        stream.wait_children()?;
-        db.mark_completed(month, &checker.stats)?;
-    }
+        if !reached_limit {
+            db.mark_completed(month, &checker.stats)?;
+        }
 
-    Ok(MonthOutcome {
-        stats: checker.stats,
-        completed: !reached_limit,
-        already_completed: false,
-    })
+        Ok(MonthOutcome {
+            stats: checker.stats,
+            completed: !reached_limit,
+            already_completed: false,
+        })
+    })();
+
+    drop(games);
+    progress_bar.finish_and_clear();
+    result
 }
-
 fn print_month_outcome(month: &str, outcome: &MonthOutcome) {
     if outcome.already_completed {
         println!(
-            "month={month} already completed: games={}, positions={}, unmoves={}, \
-             skipped_castling={}, failures={}",
-            outcome.stats.games,
-            outcome.stats.positions,
-            outcome.stats.unmoves,
-            outcome.stats.castling_skipped,
-            outcome.stats.failures
+            "month={month} already completed: games={}, skipped_castling={}, failures={}",
+            outcome.stats.games, outcome.stats.castling_skipped, outcome.stats.failures
         );
     } else {
         println!(
-            "month={month} checked games={}, positions={}, unmoves={}, skipped_castling={}, \
-             failures={}, completed={}",
+            "month={month} checked games={}, skipped_castling={}, failures={}, completed={}",
             outcome.stats.games,
-            outcome.stats.positions,
-            outcome.stats.unmoves,
             outcome.stats.castling_skipped,
             outcome.stats.failures,
             outcome.completed
@@ -298,46 +276,36 @@ fn main() {
         }
     };
 
-    let needs_game_counts = match &options.mode {
-        Mode::Single { month, .. } => extract_month_from_text(month).is_some(),
-        Mode::Range { .. } => true,
-    };
-    let game_counts = if needs_game_counts {
-        match counts::fetch_game_counts() {
-            Ok(counts) => counts,
-            Err(error) => {
-                eprintln!("warning: {error}; progress bar will not show a total");
-                std::collections::HashMap::new()
-            }
+    let runtime = match tokio::runtime::Runtime::new() {
+        Ok(runtime) => runtime,
+        Err(error) => {
+            eprintln!("error: failed to create Tokio runtime: {error}");
+            std::process::exit(1);
         }
-    } else {
-        std::collections::HashMap::new()
     };
 
+    let multi_progress = MultiProgress::new();
+    let context = RunContext {
+        multi_progress: &multi_progress,
+        runtime: &runtime,
+    };
     let result: Result<(), String> = (|| match &options.mode {
         Mode::Single { source, month } => {
-            let progress_bar = make_progress_bar(game_counts.get(month).copied());
-            let result = run_month(
+            let outcome = run_month(
                 &mut db,
                 source,
                 month,
                 options.reset,
                 options.limit_games,
-                &progress_bar,
-            );
-            progress_bar.finish_and_clear();
-            let outcome = result?;
+                &context,
+            )?;
             print_month_outcome(month, &outcome);
             Ok(())
         }
         Mode::Range { from, to } => {
             for month in months_in_range(from, to)? {
-                let source = Source::Url(url_for_month(&month));
-                let progress_bar = make_progress_bar(game_counts.get(&month).copied());
-                let result =
-                    run_month(&mut db, &source, &month, options.reset, None, &progress_bar);
-                progress_bar.finish_and_clear();
-                let outcome = result?;
+                let source = Source::hugging_face_month(&month);
+                let outcome = run_month(&mut db, &source, &month, options.reset, None, &context)?;
                 print_month_outcome(&month, &outcome);
             }
             Ok(())

@@ -36,8 +36,6 @@ fn record_promotion(pockets: &mut RetroPockets, mover: Color) -> Result<(), Stri
 #[derive(Default, Debug)]
 pub(crate) struct Stats {
     pub(crate) games: u64,
-    pub(crate) positions: u64,
-    pub(crate) unmoves: u64,
     pub(crate) castling_skipped: u64,
     pub(crate) failures: u64,
 }
@@ -46,8 +44,6 @@ impl Stats {
     pub(crate) fn from_progress(progress: Progress) -> Self {
         Self {
             games: progress.games_done,
-            positions: progress.positions,
-            unmoves: progress.unmoves,
             castling_skipped: progress.castling_skipped,
             failures: progress.failures,
         }
@@ -151,8 +147,6 @@ impl Checker {
                     continue;
                 }
             };
-            self.stats.positions += 1;
-
             let legal_unmoves = match catch_panic(|| retroboard.legal_unmoves()) {
                 Ok(unmoves) => unmoves,
                 Err(error) => {
@@ -168,7 +162,6 @@ impl Checker {
             // Check 1: every generated legal unmove must lead to a legal
             // forward move in the resulting position.
             for unmove in &legal_unmoves {
-                self.stats.unmoves += 1;
                 let after = match catch_panic(|| {
                     let mut after = retroboard.clone();
                     after.push(unmove);

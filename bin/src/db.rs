@@ -16,8 +16,6 @@ const MIGRATIONS: EmbeddedMigrations = embed_migrations!();
 #[derive(Debug, Default, Clone, Copy)]
 pub(crate) struct Progress {
     pub(crate) games_done: u64,
-    pub(crate) positions: u64,
-    pub(crate) unmoves: u64,
     pub(crate) castling_skipped: u64,
     pub(crate) failures: u64,
     pub(crate) completed: bool,
@@ -30,8 +28,6 @@ struct StoredProgress {
     #[allow(dead_code)]
     month: String,
     games_done: i64,
-    positions: i64,
-    unmoves: i64,
     castling_skipped: i64,
     failures: i64,
     completed: bool,
@@ -77,8 +73,6 @@ struct NewFailure<'a> {
 struct NewProgress<'a> {
     month: &'a str,
     games_done: i64,
-    positions: i64,
-    unmoves: i64,
     castling_skipped: i64,
     failures: i64,
     completed: bool,
@@ -110,8 +104,6 @@ impl Database {
             .map_err(|error| format!("failed to load progress for {month}: {error}"))?;
         Ok(row.map_or_else(Progress::default, |row| Progress {
             games_done: row.games_done as u64,
-            positions: row.positions as u64,
-            unmoves: row.unmoves as u64,
             castling_skipped: row.castling_skipped as u64,
             failures: row.failures as u64,
             completed: row.completed,
@@ -215,8 +207,6 @@ fn upsert_progress(
         .values(&NewProgress {
             month,
             games_done: stats.games as i64,
-            positions: stats.positions as i64,
-            unmoves: stats.unmoves as i64,
             castling_skipped: stats.castling_skipped as i64,
             failures: stats.failures as i64,
             completed,
@@ -225,8 +215,6 @@ fn upsert_progress(
         .do_update()
         .set((
             progress::games_done.eq(excluded(progress::games_done)),
-            progress::positions.eq(excluded(progress::positions)),
-            progress::unmoves.eq(excluded(progress::unmoves)),
             progress::castling_skipped.eq(excluded(progress::castling_skipped)),
             progress::failures.eq(excluded(progress::failures)),
             progress::completed.eq(excluded(progress::completed)),
@@ -245,8 +233,6 @@ mod tests {
         let mut db = Database::open(Path::new(":memory:")).unwrap();
         let stats = Stats {
             games: 1,
-            positions: 2,
-            unmoves: 3,
             castling_skipped: 4,
             failures: 1,
         };
@@ -263,8 +249,6 @@ mod tests {
         assert_eq!(loaded[0].details, "details");
         let progress = db.load_progress("2026-11").unwrap();
         assert_eq!(progress.games_done, 1);
-        assert_eq!(progress.positions, 2);
-        assert_eq!(progress.unmoves, 3);
         assert_eq!(progress.castling_skipped, 4);
         assert_eq!(progress.failures, 1);
         assert!(!progress.completed);

@@ -11,13 +11,9 @@ cargo run --release -p lichess_pgn_check -- 2026-11 --db lichess_pgn_check.sqlit
 
 cargo run --release -p lichess_pgn_check -- --from 2025-01 --to 2026-11 --db lichess_pgn_check.sqlite
 
-cargo run --release -p lichess_pgn_check -- --url https://database.lichess.org/standard/lichess_db_standard_rated_2026-11.pgn.zst
+cargo run --release -p lichess_pgn_check -- --url https://huggingface.co/datasets/Lichess/standard-chess-games/resolve/main/data/year=2016/month=11/train-00000-of-00013.parquet
 
-cargo run --release -p lichess_pgn_check -- --file games.pgn
-
-cargo run --release -p lichess_pgn_check -- --file games.pgn.zst
-
-cargo run --release -p lichess_pgn_check -- --file - < games.pgn
+cargo run --release -p lichess_pgn_check -- --file games.parquet
 
 cargo run --release -p lichess_pgn_check -- failure --db lichess_pgn_check.sqlite
 

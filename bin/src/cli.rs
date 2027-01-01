@@ -2,10 +2,6 @@ use std::path::PathBuf;
 
 use clap::{Parser, Subcommand};
 
-const STANDARD_URL_PREFIX: &str =
-    "https://database.lichess.org/standard/lichess_db_standard_rated_";
-const STANDARD_URL_SUFFIX: &str = ".pgn.zst";
-
 #[derive(Debug)]
 pub(crate) struct Options {
     pub(crate) mode: Mode,
@@ -32,14 +28,20 @@ pub(crate) enum Mode {
     Range { from: String, to: String },
 }
 
-#[derive(Debug)]
+#[derive(Debug, Clone)]
 pub(crate) enum Source {
     Url(String),
     File(PathBuf),
+    HuggingFace { year: String, month: String },
 }
 
-pub(crate) fn url_for_month(month: &str) -> String {
-    format!("{STANDARD_URL_PREFIX}{month}{STANDARD_URL_SUFFIX}")
+impl Source {
+    pub(crate) fn hugging_face_month(month: &str) -> Self {
+        Source::HuggingFace {
+            year: month[..4].to_string(),
+            month: month[5..].to_string(),
+        }
+    }
 }
 
 #[derive(Subcommand, Debug)]
@@ -212,7 +214,7 @@ impl Cli {
                 }
             }
             (None, None, None, None, Some(date)) => Mode::Single {
-                source: Source::Url(url_for_month(&date)),
+                source: Source::hugging_face_month(&date),
                 month: date,
             },
             _ => {

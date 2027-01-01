@@ -12,8 +12,6 @@ diesel::table! {
     progress (month) {
         month -> Text,
         games_done -> BigInt,
-        positions -> BigInt,
-        unmoves -> BigInt,
         castling_skipped -> BigInt,
         failures -> BigInt,
         completed -> Bool,
